@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Search, ShoppingBag, ShieldCheck, Truck, PhoneCall, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
-import { getCategories } from "@/features/admin/categories/services/admin-categories.service";
-import { getBrands } from "@/features/admin/brands/services/admin-brands.service";
 import { useCart } from "@/features/client/cart/context/CartContext";
 import { UserNavDropdown } from "./UserNavDropdown";
 import type { CategoryListItem } from "@/features/admin/categories/types/admin-categories.types";
@@ -22,8 +20,8 @@ export function ClientHeader() {
     const [searchQuery, setSearchQuery] = useState("");
     const [isSearchFocused, setIsSearchFocused] = useState(false);
     const [isProductMenuOpen, setIsProductMenuOpen] = useState(false);
-    const [categories, setCategories] = useState<CategoryListItem[]>([]);
-    const [brands, setBrands] = useState<BrandListItem[]>([]);
+    const [categories] = useState<CategoryListItem[]>([]);
+    const [brands] = useState<BrandListItem[]>([]);
     const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
     useEffect(() => {

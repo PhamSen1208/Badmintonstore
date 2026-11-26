@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { 
-    CheckCircle2, ShoppingBag, Phone, Truck, CreditCard, 
-    ArrowRight, MapPin, Copy, ShieldCheck, RefreshCw
+    CheckCircle2, ShoppingBag, Phone, Truck,
+    ArrowRight, MapPin, Copy, ShieldCheck
 } from "lucide-react";
 import { currencyFormatter } from "@/lib/formatters";
 import { toast } from "sonner";
@@ -20,36 +19,12 @@ export function OrderSuccessPage() {
         city: "Hà Nội",
         ward: "Phường Dịch Vọng",
         streetAddress: "Số 12, ngõ 34 Cầu Giấy",
-        paymentMethod: "cod",
+        paymentMethod: "cash",
     };
     const items = orderData.items || [];
     const subtotal = orderData.subtotal || 0;
     const discount = orderData.discount || 0;
     const totalAmount = orderData.totalAmount || 0;
-
-    // State giả lập kiểm tra thanh toán chuyển khoản QR
-    const [paymentStatus, setPaymentStatus] = useState<"pending" | "paid">("pending");
-    const [isChecking, setIsChecking] = useState(false);
-
-    useEffect(() => {
-        if (formData.paymentMethod === "bank_transfer") {
-            // Tự động giả lập hệ thống Webhook nhận tiền sau 8 giây
-            const timer = setTimeout(() => {
-                setPaymentStatus("paid");
-                toast.success("🎉 Hệ thống đã nhận được tiền chuyển khoản! Đơn hàng đã được xác nhận thanh toán.");
-            }, 8000);
-            return () => clearTimeout(timer);
-        }
-    }, [formData.paymentMethod]);
-
-    function handleCheckPaymentManual() {
-        setIsChecking(true);
-        setTimeout(() => {
-            setPaymentStatus("paid");
-            setIsChecking(false);
-            toast.success("🎉 Xác nhận thành công! Đã nhận đủ tiền chuyển khoản.");
-        }, 1200);
-    }
 
     function handleCopyText(text: string, label: string) {
         navigator.clipboard.writeText(text);
@@ -121,110 +96,7 @@ export function OrderSuccessPage() {
                 </div>
             </div>
 
-            {/* 3. KHUNG THANH TOÁN QR CODE VIETQR (Nếu chọn Chuyển khoản) */}
-            {formData.paymentMethod === "bank_transfer" && (
-                <div className="bg-orange-50/80 border-2 border-orange-200 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
-                    <div className="flex items-center gap-3 border-b border-orange-200 pb-4">
-                        <CreditCard className="h-6 w-6 text-orange-500" />
-                        <div>
-                            <h2 className="text-lg font-bold text-slate-900">Quét mã QR để hoàn tất thanh toán</h2>
-                            <p className="text-xs text-slate-600">Vui lòng chuyển khoản đúng số tiền và nội dung bên dưới</p>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-                        {/* Ảnh QR Code */}
-                        <div className="md:col-span-5 text-center space-y-2">
-                            <div className="p-4 bg-white rounded-2xl border border-orange-200 shadow-md inline-block">
-                                <img
-                                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=STK:0969299839-MBBank-AMNT:${totalAmount}-DESC:${orderId}`}
-                                    alt="Mã QR VietQR chuyển khoản"
-                                    className="h-48 w-48 mx-auto object-contain"
-                                />
-                            </div>
-                            <span className="text-[11px] text-slate-500 font-semibold block">Quét bằng ứng dụng ngân hàng bất kỳ</span>
-                        </div>
-
-                        {/* Thông tin tài khoản */}
-                        <div className="md:col-span-7 space-y-4 text-xs">
-                            <div className="space-y-3 bg-white p-5 rounded-2xl border border-slate-200">
-                                <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                                    <span className="text-slate-500">Ngân hàng:</span>
-                                    <strong className="text-slate-900 text-sm">MBBank (Ngoại Thương / Quân Đội)</strong>
-                                </div>
-                                <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                                    <span className="text-slate-500">Số tài khoản:</span>
-                                    <div className="flex items-center gap-2 font-mono font-bold text-slate-900 text-sm">
-                                        <span>0969 299 839</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleCopyText("0969299839", "Số tài khoản")}
-                                            className="text-orange-500 hover:text-orange-600"
-                                        >
-                                            <Copy className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                                <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                                    <span className="text-slate-500">Chủ tài khoản:</span>
-                                    <strong className="text-slate-900 uppercase">BADMINTON STORE VIETNAM</strong>
-                                </div>
-                                <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                                    <span className="text-slate-500">Số tiền cần chuyển:</span>
-                                    <strong className="text-orange-500 text-base font-black">
-                                        {currencyFormatter.format(totalAmount)}
-                                    </strong>
-                                </div>
-                                <div className="flex justify-between items-center py-1">
-                                    <span className="text-slate-500">Nội dung chuyển khoản:</span>
-                                    <div className="flex items-center gap-2 font-mono font-bold text-emerald-600 text-sm">
-                                        <span>{orderId}</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleCopyText(orderId, "Nội dung chuyển khoản")}
-                                            className="text-orange-500 hover:text-orange-600"
-                                        >
-                                            <Copy className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Trạng thái thanh toán tự động Realtime */}
-                            {paymentStatus === "paid" ? (
-                                <div className="p-4 rounded-2xl bg-emerald-500 text-white font-bold flex items-center justify-between shadow-md">
-                                    <div className="flex items-center gap-2 text-xs">
-                                        <CheckCircle2 className="h-5 w-5 text-white" />
-                                        <span>Đã nhận đủ tiền chuyển khoản thành công!</span>
-                                    </div>
-                                    <span className="text-xs bg-white text-emerald-700 px-2.5 py-1 rounded-lg">Đã thanh toán</span>
-                                </div>
-                            ) : (
-                                <div className="p-4 rounded-2xl bg-white border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                                    <div className="flex items-center gap-2 text-xs text-slate-700 font-medium">
-                                        <span className="relative flex h-3 w-3">
-                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                                            <span className="relative inline-flex rounded-full h-3 w-3 bg-orange-500"></span>
-                                        </span>
-                                        <span>Đang tự động kiểm tra giao dịch chuyển khoản...</span>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        disabled={isChecking}
-                                        onClick={handleCheckPaymentManual}
-                                        className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
-                                    >
-                                        <RefreshCw className={`h-3.5 w-3.5 ${isChecking ? "animate-spin" : ""}`} />
-                                        <span>Tôi đã chuyển khoản</span>
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* 4. BỐ CỤC 2 CỘT THÔNG TIN ĐƠN HÀNG */}
+            {/* 3. BỐ CỤC 2 CỘT THÔNG TIN ĐƠN HÀNG */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
                 
                 {/* ── CỘT TRÁI: THÔNG TIN GIAO HÀNG & THANH TOÁN (Col-span-7) ── */}
@@ -255,9 +127,9 @@ export function OrderSuccessPage() {
                             <div className="flex justify-between pt-2 border-t border-slate-100">
                                 <span className="text-slate-500">Hình thức thanh toán:</span>
                                 <strong className="text-orange-600 font-bold">
-                                    {formData.paymentMethod === "cod"
+                                    {formData.paymentMethod === "cash"
                                         ? "Thanh toán khi nhận hàng (COD)"
-                                        : "Chuyển khoản Ngân hàng (QR Code)"}
+                                        : "Thanh toán qua VNPay"}
                                 </strong>
                             </div>
                         </div>

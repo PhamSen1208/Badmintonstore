@@ -8,6 +8,13 @@ export async function createClientOrder(payload: CreateClientOrderRequest) {
     return response.data.data;
 }
 
+export async function createVnPayCheckout(orderId: number) {
+    const response = await api.post<ApiResponse<{ paymentUrl: string }>>(
+        `/api/payments/vnpay/${orderId}/checkout`
+    );
+    return response.data.data;
+}
+
 export async function getMyOrders()
 {
     const response = await api.get<ApiResponse<GetOrdersResponse>>(

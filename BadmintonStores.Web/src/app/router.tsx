@@ -32,6 +32,7 @@ import { AccountLayout } from "@/features/client/components/AccountLayout";
 import { ChangePasswordForm } from "@/features/client/components/ChangePasswordForm";
 import { AdminCouponsPage } from "@/features/admin/pages/AdminCouponsPage";
 import { AdminReviewsPage } from "@/features/admin/pages/AdminReviewsPage";
+import { PaymentResultPage } from "@/features/client/pages/PaymentResultPage";
 
 
 export const router = createBrowserRouter([
@@ -61,6 +62,10 @@ export const router = createBrowserRouter([
             {
                 path: "/order-success",
                 element: <OrderSuccessPage />,
+            },
+            {
+                path: "/payment-result",
+                element: <PaymentResultPage />,
             },
             {
                 path: "/stores",

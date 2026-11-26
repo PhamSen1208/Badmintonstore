@@ -136,7 +136,10 @@ public class OrderService : IOrderService
         decimal shippingFee = request.ShippingFee >= 0 ? request.ShippingFee : 0;
         decimal taxRate = request.TaxRate > 0 ? request.TaxRate : 0.08m; // Mặc định 8% VAT nếu không chỉ định
         decimal taxAmount = Math.Round((subTotal - discountAmount) * taxRate, 2);
-        var totalAmount = subTotal - discountAmount + shippingFee + taxAmount;
+        var totalAmount = Math.Round(
+            subTotal - discountAmount + shippingFee + taxAmount,
+            0,
+            MidpointRounding.AwayFromZero);
 
         // Bắt đầu transaction để đảm bảo tính toàn vẹn dữ liệu
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -151,7 +154,7 @@ public class OrderService : IOrderService
             ShippingAddress = request.ShippingAddress,
             OrderDate = DateTime.UtcNow,
             Status = OrderStatus.Confirmed,
-            PaymentStatus = paymentMethod.HasValue ? PaymentStatus.Paid : PaymentStatus.Unpaid,
+            PaymentStatus = PaymentStatus.Unpaid,
             Subtotal = subTotal,
             DiscountAmount = discountAmount,
             ShippingFee = shippingFee,
@@ -237,8 +240,7 @@ public class OrderService : IOrderService
                 OrderId = order.Id,
                 Amount = totalAmount,
                 PaymentMethod = paymentMethod.Value,
-                PaymentStatus = PaymentStatus.Paid,
-                PaidAt = DateTime.UtcNow,
+                PaymentStatus = PaymentStatus.Unpaid,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -247,7 +249,7 @@ public class OrderService : IOrderService
             paymentResult = new CreateOrderPaymentResult // Trả response cho client
             {
                 PaymentMethod = paymentMethod.Value.ToString().ToLowerInvariant(),
-                PaymentStatus = PaymentStatus.Paid.ToString().ToLowerInvariant(),
+                PaymentStatus = payment.PaymentStatus.ToString().ToLowerInvariant(),
                 Amount = totalAmount
             };
         }
@@ -310,7 +312,7 @@ public class OrderService : IOrderService
         
         var productImages = images.GroupBy(pi => pi.ProductId).ToDictionary(g => g.Key, g => g.First().ImageUrl);
 
-        var payment = order.Payments.FirstOrDefault();
+        var payment = order.Payments.OrderByDescending(x => x.CreatedAt).FirstOrDefault();
 
         return new GetOrderDetailResult
         {
@@ -391,6 +393,10 @@ public class OrderService : IOrderService
                 OrderDate = o.OrderDate,
                 Status = o.Status.ToString().ToLowerInvariant(),
                 PaymentStatus = o.PaymentStatus.ToString().ToLowerInvariant(),
+                PaymentMethod = o.Payments
+                    .OrderByDescending(payment => payment.CreatedAt)
+                    .Select(payment => payment.PaymentMethod.ToString().ToLowerInvariant())
+                    .FirstOrDefault() ?? string.Empty,
                 TotalAmount = o.TotalAmount
             })
             .ToListAsync(cancellationToken);
@@ -424,6 +430,20 @@ public class OrderService : IOrderService
         if(order.Status == OrderStatus.Cancelled)
         {
             throw new ValidationException("ORDER_ALREADY_CANCELLED", "Đơn hàng đã được hủy trước đó");
+        }
+
+        var activeVnPayAttempt = await _dbContext.Payments.AnyAsync(
+            payment => payment.OrderId == order.Id &&
+                payment.PaymentMethod == PaymentMethod.VnPay &&
+                payment.PaymentStatus == PaymentStatus.Unpaid &&
+                payment.CreatedAt > DateTime.UtcNow.AddMinutes(-15),
+            cancellationToken);
+
+        if (activeVnPayAttempt)
+        {
+            throw new ValidationException(
+                "VNPAY_PAYMENT_IN_PROGRESS",
+                "Không thể hủy đơn hàng khi giao dịch VNPAY vẫn còn hiệu lực");
         }
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -514,6 +534,7 @@ public class OrderService : IOrderService
         var newStatus = ParseOrderStatus(status);
         var order = await _dbContext.Orders
             .Include(o => o.OrderDetails)
+            .Include(o => o.Payments)
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
         if(order == null)
@@ -555,10 +576,27 @@ public class OrderService : IOrderService
         //Cập nhật lại trạng thái đơn hàng
         order.Status = newStatus;
 
-        //Nếu đơn hàng thành công, mà đơn chưa thanh toán -> tự động chuyển về đã thanh toán
-        if(newStatus == OrderStatus.Completed && order.PaymentStatus == PaymentStatus.Unpaid)
+        if (newStatus == OrderStatus.Completed &&
+            order.PaymentStatus == PaymentStatus.Unpaid &&
+            order.Payments.Any(payment => payment.PaymentMethod == PaymentMethod.VnPay))
         {
-            order.PaymentStatus = PaymentStatus.Paid;
+            throw new ValidationException(
+                "VNPAY_PAYMENT_REQUIRED",
+                "Không thể hoàn tất đơn hàng VNPay khi chưa xác nhận thanh toán");
+        }
+
+        if (newStatus == OrderStatus.Completed && order.PaymentStatus == PaymentStatus.Unpaid)
+        {
+            var cashPayment = order.Payments.FirstOrDefault(
+                payment => payment.PaymentMethod == PaymentMethod.Cash);
+            if (cashPayment is not null)
+            {
+                var paidAt = DateTime.UtcNow;
+                order.PaymentStatus = PaymentStatus.Paid;
+                cashPayment.PaymentStatus = PaymentStatus.Paid;
+                cashPayment.PaidAt = paidAt;
+                cashPayment.UpdatedAt = paidAt;
+            }
         }
 
         order.UpdatedAt = DateTime.UtcNow;
@@ -633,7 +671,7 @@ public class OrderService : IOrderService
 
     public async Task<GetOrdersResult> GetMyOrdersAsync(int userId, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
     {
-        var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == userId, cancellationToken);
+        var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
         if(customer == null)
         {
             return new GetOrdersResult();
@@ -690,6 +728,7 @@ public class OrderService : IOrderService
         {
             "cash" => PaymentMethod.Cash,
             "bank_transfer" => PaymentMethod.BankTransfer,
+            "vnpay" => PaymentMethod.VnPay,
             _ => throw new ValidationException("INVALID_PAYMENT_METHOD", $"Phương thức thanh toán '{paymentMethod}' không được hỗ trợ")
         };
     }
@@ -701,6 +740,7 @@ public class OrderService : IOrderService
             "paid" => PaymentStatus.Paid,
             "unpaid" => PaymentStatus.Unpaid,
             "refunded" => PaymentStatus.Refunded,
+            "failed" => PaymentStatus.Failed,
             _ => throw new ValidationException("INVALID_PAYMENT_STATUS", $"Trạng thái thanh toán '{status}' không hợp lệ")
         };
     }

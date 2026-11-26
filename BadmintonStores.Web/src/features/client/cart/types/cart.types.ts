@@ -1,8 +1,8 @@
 export type StringingOptions = {
     enabled: boolean;
     stringProductId?: number;
-    tension: string;
-    stringName: string;
+    tension?: string;
+    stringName?: string;
     price: number;
 }
 export type CartItem = {

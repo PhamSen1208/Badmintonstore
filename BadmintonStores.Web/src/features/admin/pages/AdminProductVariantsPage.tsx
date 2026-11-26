@@ -4,7 +4,10 @@ import { ArrowLeft, Plus, RefreshCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VariantTable } from "../product-variants/components/VariantTable";
-import type { ProductVariantListItem } from "../product-variants/types/product-variant.types";
+import type {
+    GetProductVariantDetailResponse,
+    ProductVariantListItem,
+} from "../product-variants/types/product-variant.types";
 import { VariantForm, type VariantFormValues } from "../product-variants/components/VariantForm";
 import {
     createProductVariant,
@@ -27,7 +30,7 @@ export function AdminProductVariantPage() {
     const [pageNumber, setPageNumber] = useState(1);
     const [pageSize] = useState(10);
     const [totalPage, setTotalPage] = useState(1);
-    const [editingVariant, setEditingVariant] = useState<ProductVariantListItem | null>(null); 
+    const [editingVariant, setEditingVariant] = useState<GetProductVariantDetailResponse | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);

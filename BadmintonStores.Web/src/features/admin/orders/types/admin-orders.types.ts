@@ -5,6 +5,7 @@ export type OrderListItem = {
     customerName: string | null;
     status: string;
     paymentStatus: string;
+    paymentMethod?: string;
     totalAmount: number;
     address?: string | null;
     orderDate: string;

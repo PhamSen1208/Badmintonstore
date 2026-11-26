@@ -28,7 +28,7 @@ export function CheckoutPage() {
         ward: "",
         streetAddress: "",
         note: "",
-        paymentMethod: "cod" as "cash" | "bank_transfer",
+        paymentMethod: "cash" as "cash" | "vnpay",
     });
 
     // State Voucher / Coupon
@@ -138,7 +138,21 @@ export function CheckoutPage() {
             };
             // Call api tạo đơn hàng ở backend
             const result = await createClientOrder(payload);
-            // Tạo đơn hàng xong thì xóa hết trong cart
+
+            if (formData.paymentMethod === "vnpay") {
+                const paymentUrl = result.payment?.paymentUrl;
+                clearCart();
+
+                if (!paymentUrl) {
+                    toast.error("Đơn hàng đã tạo nhưng chưa nhận được liên kết VNPay. Bạn có thể thử lại ở trang kết quả.");
+                    navigate(`/payment-result?status=failed&orderId=${result.orderId}&orderCode=${encodeURIComponent(result.orderCode)}`);
+                    return;
+                }
+
+                window.location.assign(paymentUrl);
+                return;
+            }
+
             clearCart();
             toast.success("Đặt hàng thành công");
 
@@ -380,7 +394,7 @@ export function CheckoutPage() {
                                     </label>
 
                                     <label
-                                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center gap-3 ${formData.paymentMethod === "bank_transfer"
+                                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center gap-3 ${formData.paymentMethod === "vnpay"
                                                 ? "border-orange-500 bg-orange-50/50 text-slate-900 font-bold"
                                                 : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                                             }`}
@@ -388,13 +402,13 @@ export function CheckoutPage() {
                                         <input
                                             type="radio"
                                             name="paymentMethod"
-                                            checked={formData.paymentMethod === "bank_transfer"}
-                                            onChange={() => setFormData({ ...formData, paymentMethod: "bank_transfer" })}
+                                            checked={formData.paymentMethod === "vnpay"}
+                                            onChange={() => setFormData({ ...formData, paymentMethod: "vnpay" })}
                                             className="h-4 w-4 text-orange-500 focus:ring-orange-500"
                                         />
                                         <div>
-                                            <span className="text-xs font-bold block">Chuyển khoản Ngân hàng (QR)</span>
-                                            <span className="text-[11px] text-slate-500 font-normal">Quét mã QR VietQR tự động</span>
+                                            <span className="text-xs font-bold block">Thanh toán trực tuyến qua VNPay</span>
+                                            <span className="text-[11px] text-slate-500 font-normal">Thanh toán an toàn qua cổng VNPay</span>
                                         </div>
                                     </label>
                                 </div>

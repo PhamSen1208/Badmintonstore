@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Search, Package, Clock, CheckCircle2, XCircle, Eye, RefreshCw, X, MapPin, ShoppingBag } from "lucide-react";
+import { Search, Package, Clock, CheckCircle2, XCircle, Eye, RefreshCw, X, MapPin, ShoppingBag, CreditCard } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { getMyOrders, getOrderDetail, cancelMyOrder } from "../services/client-order.service";
+import { getMyOrders, getOrderDetail, cancelMyOrder, createVnPayCheckout } from "../services/client-order.service";
 import { currencyFormatter } from "@/lib/formatters";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ export function MyOrdersPage() {
     const [orders, setOrders] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
+    const [payingId, setPayingId] = useState<number | null>(null);
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
 
     // State Filter & Search
@@ -63,6 +64,20 @@ export function MyOrdersPage() {
             toast.error("Không thể hủy đơn hàng");
         } finally {
             setCancellingId(null);
+        }
+    }
+
+    async function handlePayOrder(orderId: number) {
+        setPayingId(orderId);
+        try {
+            const checkout = await createVnPayCheckout(orderId);
+            if (!checkout?.paymentUrl) {
+                throw new Error("Không nhận được liên kết thanh toán VNPay");
+            }
+            window.location.assign(checkout.paymentUrl);
+        } catch {
+            toast.error("Không thể tạo liên kết thanh toán VNPay. Vui lòng thử lại.");
+            setPayingId(null);
         }
     }
 
@@ -278,7 +293,11 @@ export function MyOrdersPage() {
                                                 Đơn hàng dụng cụ cầu lông
                                             </p>
                                             <p className="text-xs text-slate-500 mt-0.5">
-                                                Phương thức: <span className="font-semibold text-slate-700">{order.paymentStatus === "Paid" ? "Đã thanh toán (Banking)" : "Thanh toán khi nhận (COD)"}</span>
+                                                Phương thức: <span className="font-semibold text-slate-700">
+                                                    {order.paymentMethod?.toLowerCase() === "vnpay"
+                                                        ? order.paymentStatus?.toLowerCase() === "paid" ? "Đã thanh toán qua VNPay" : "Thanh toán qua VNPay"
+                                                        : order.paymentStatus?.toLowerCase() === "paid" ? "Đã thanh toán" : "Thanh toán khi nhận (COD)"}
+                                                </span>
                                             </p>
                                         </div>
                                     </div>
@@ -294,6 +313,19 @@ export function MyOrdersPage() {
 
                                 {/* Footer Card: Các nút Hành động */}
                                 <div className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-end gap-3">
+                                    {!isCancelled &&
+                                        order.paymentMethod?.toLowerCase() === "vnpay" &&
+                                        order.paymentStatus?.toLowerCase() !== "paid" && (
+                                            <button
+                                                type="button"
+                                                disabled={payingId === order.orderId}
+                                                onClick={() => handlePayOrder(order.orderId)}
+                                                className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                                            >
+                                                <CreditCard className="h-3.5 w-3.5" />
+                                                {payingId === order.orderId ? "Đang chuyển..." : "Thanh toán VNPay"}
+                                            </button>
+                                        )}
                                     {/* Nút Xem chi tiết */}
                                     <button
                                         type="button"

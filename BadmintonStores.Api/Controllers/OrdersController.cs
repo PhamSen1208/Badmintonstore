@@ -17,16 +17,27 @@ namespace BadmintonStores.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IVnPayService _vnPayService;
 
-    public OrdersController(IOrderService orderService)
+    public OrdersController(IOrderService orderService, IVnPayService vnPayService)
     {
         _orderService = orderService;
+        _vnPayService = vnPayService;
     }
 
     [AllowAnonymous]
     [HttpPost]
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest request, CancellationToken cancellationToken)
     {
+        var isVnPayPayment = string.Equals(
+            request.Payment?.PaymentMethod,
+            "vnpay",
+            StringComparison.OrdinalIgnoreCase);
+        if (isVnPayPayment)
+        {
+            _vnPayService.ValidateConfiguration();
+        }
+
         int? currentUserId = null;
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (int.TryParse(userIdStr, out var parsedUserId))
@@ -57,10 +68,16 @@ public class OrdersController : ControllerBase
             {
                 PaymentMethod = request.Payment.PaymentMethod
             }
-        };  
+        }; 
 
         // Gọi service để tạo đơn hàng
         var result = await _orderService.CreateOrderAsync(dto, cancellationToken);
+        var paymentUrl = isVnPayPayment
+            ? await _vnPayService.CreatePaymentUrlAsync(
+                result.OrderId,
+                HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
+                cancellationToken)
+            : null;
         // Map CreateOrderResult sang CreateOrderResponse
         var response = new CreateOrderResponse
         {
@@ -84,7 +101,8 @@ public class OrdersController : ControllerBase
             {
                 PaymentMethod = result.Payment.PaymentMethod,
                 PaymentStatus = result.Payment.PaymentStatus,
-                Amount = result.Payment.Amount
+                Amount = result.Payment.Amount,
+                PaymentUrl = paymentUrl
             }
         };
         return Ok(ApiResponse<CreateOrderResponse>.Ok(response, "Tạo đơn hàng thành công"));
@@ -163,6 +181,7 @@ public class OrdersController : ControllerBase
                 CustomerName = o.CustomerName,
                 Status = o.Status,
                 PaymentStatus = o.PaymentStatus,
+                PaymentMethod = o.PaymentMethod,
                 TotalAmount = o.TotalAmount,
                 OrderDate = o.OrderDate
             }).ToList(),
@@ -199,6 +218,7 @@ public class OrdersController : ControllerBase
                 CustomerName = o.CustomerName,
                 Status = o.Status,
                 PaymentStatus = o.PaymentStatus,
+                PaymentMethod = o.PaymentMethod,
                 TotalAmount = o.TotalAmount,
                 OrderDate = o.OrderDate
             }).ToList()
