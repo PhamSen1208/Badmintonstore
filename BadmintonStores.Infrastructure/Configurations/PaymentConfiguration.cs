@@ -31,6 +31,15 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(x => x.TransactionId)
             .HasMaxLength(255);
 
+        builder.Property(x => x.VnPayTransactionDate)
+            .HasMaxLength(14);
+
+        builder.Property(x => x.RefundRequestId)
+            .HasMaxLength(32);
+
+        builder.Property(x => x.RefundTransactionId)
+            .HasMaxLength(255);
+
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 

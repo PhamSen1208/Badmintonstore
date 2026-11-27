@@ -69,6 +69,18 @@ export function PaymentStatusBadge({ status }: PaymentStatusProps) {
                     Đã hoàn tiền
                 </Badge>
             );
+        case "refundpending":
+            return (
+                <Badge className="bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-50">
+                    Chờ hoàn tiền
+                </Badge>
+            );
+        case "refundfailed":
+            return (
+                <Badge className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-50">
+                    Hoàn tiền thất bại
+                </Badge>
+            );
         default:
             return <Badge variant="secondary">{status}</Badge>;
     }

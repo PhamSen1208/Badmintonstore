@@ -23,6 +23,10 @@ builder.Services.AddControllers();
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.Configure<VnPaySettings>(builder.Configuration.GetSection("VnPay"));
+builder.Services.AddHttpClient("VnPay", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>();
 
 // Kiểm tra cấu hình JWT

@@ -6,4 +6,5 @@ public sealed record VnPayCallbackResult(
     string Message,
     bool IsPaid,
     int? OrderId,
-    string? OrderCode);
+    string? OrderCode,
+    bool IsRefundPending = false);

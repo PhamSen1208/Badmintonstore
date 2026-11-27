@@ -298,8 +298,17 @@ public class AuthService : IAuthService
             throw new ValidationException("INCORRECT_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
         }
 
+        var now = DateTime.UtcNow;
         user.PasswordHash = _passwordHasherService.HashPassword(user, dto.NewPassword);
-        user.UpdatedAt = DateTime.UtcNow;
+        user.UpdatedAt = now;
+
+        var activeRefreshTokens = await _dbContext.RefreshTokens
+            .Where(token => token.UserId == userId && token.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var refreshToken in activeRefreshTokens)
+        {
+            refreshToken.RevokedAt = now;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken); 
     }

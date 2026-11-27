@@ -16,6 +16,9 @@ public class Payment
     public PaymentStatus PaymentStatus { get; set; }
 
     public string? TransactionId { get; set; }
+    public string? VnPayTransactionDate { get; set; }
+    public string? RefundRequestId { get; set; }
+    public string? RefundTransactionId { get; set; }
     public DateTime? PaidAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

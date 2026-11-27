@@ -6,9 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 using BadmintonStores.Api.Responses;
 using BadmintonStores.Application.Common.Security;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace BadmintonStores.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 
@@ -48,11 +50,17 @@ public class CustomersController : ControllerBase
         return Ok(ApiResponse<CreateCustomerResponse>.Ok(response, "Tạo khách hàng thành công"));
     }
 
-    [Authorize(Roles = RoleNames.AdminOrStaff)]
+    [Authorize]
     [HttpGet("{customerId:int}")]
     public async Task<IActionResult> GetCustomer(int customerId, CancellationToken cancellationToken)
     {
-        var result = await _customerService.GetCustomerByIdAsync(customerId, cancellationToken);
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+        var result = await _customerService.GetCustomerByIdAsync(customerId, userId, canManageAll, cancellationToken);
 
         var response = new GetCustomerDetailResponse
         {
@@ -75,6 +83,7 @@ public class CustomersController : ControllerBase
         return Ok(ApiResponse<GetCustomerDetailResponse>.Ok(response, "Lấy thông tin khách hàng thành công"));
     }
 
+    [Authorize(Roles = RoleNames.AdminOrStaff)]
     [HttpGet]
     public async Task<IActionResult> GetCustomers([FromQuery] GetCustomersRequest request, CancellationToken cancellationToken)
     {
@@ -127,6 +136,14 @@ public class CustomersController : ControllerBase
     [HttpPatch("{customerId:int}")]
     public async Task<IActionResult> UpdateCustomer([FromRoute]int customerId, [FromBody] UpdateCustomerRequest request, CancellationToken cancellationToken)
     {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+
         var dto = new UpdateCustomerDto
         {
             CustomerId = customerId,
@@ -135,7 +152,7 @@ public class CustomersController : ControllerBase
             Gender = request.Gender
         };
 
-        var result = await _customerService.UpdateCustomerAsync(dto, cancellationToken);
+        var result = await _customerService.UpdateCustomerAsync(dto, userId ,canManageAll, cancellationToken);
 
         var response = new UpdateCustomerResponse
         {

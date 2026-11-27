@@ -295,7 +295,13 @@ export function MyOrdersPage() {
                                             <p className="text-xs text-slate-500 mt-0.5">
                                                 Phương thức: <span className="font-semibold text-slate-700">
                                                     {order.paymentMethod?.toLowerCase() === "vnpay"
-                                                        ? order.paymentStatus?.toLowerCase() === "paid" ? "Đã thanh toán qua VNPay" : "Thanh toán qua VNPay"
+                                                        ? order.paymentStatus?.toLowerCase() === "refundpending"
+                                                            ? "Đang chờ hoàn tiền qua VNPay"
+                                                            : order.paymentStatus?.toLowerCase() === "refunded"
+                                                                ? "Đã hoàn tiền qua VNPay"
+                                                                : order.paymentStatus?.toLowerCase() === "paid"
+                                                                    ? "Đã thanh toán qua VNPay"
+                                                                    : "Thanh toán qua VNPay"
                                                         : order.paymentStatus?.toLowerCase() === "paid" ? "Đã thanh toán" : "Thanh toán khi nhận (COD)"}
                                                 </span>
                                             </p>

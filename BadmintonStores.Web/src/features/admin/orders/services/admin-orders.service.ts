@@ -78,3 +78,14 @@ export async function updatePaymentStatus(orderId: number, paymentStatus: string
     );
     return response.data.data;
 }
+
+export async function refundVnPayOrder(orderId: number) {
+    const response = await api.post<ApiResponse<{
+        orderId: number;
+        orderCode: string;
+        paymentStatus: string;
+        outcome: string;
+        message: string;
+    }>>(`/api/payments/vnpay/${orderId}/refund`);
+    return response.data.data;
+}

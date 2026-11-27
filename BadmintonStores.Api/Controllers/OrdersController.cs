@@ -25,7 +25,7 @@ public class OrdersController : ControllerBase
         _vnPayService = vnPayService;
     }
 
-    [AllowAnonymous]
+    [Authorize]
     [HttpPost]
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest request, CancellationToken cancellationToken)
     {
@@ -38,17 +38,18 @@ public class OrdersController : ControllerBase
             _vnPayService.ValidateConfiguration();
         }
 
-        int? currentUserId = null;
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (int.TryParse(userIdStr, out var parsedUserId))
+        if (!int.TryParse(userIdStr, out var userId))
         {
-            currentUserId = parsedUserId;
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
         }
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+
         // Map CreateOrderRequest sang CreateOrderDto
         var dto = new CreateOrderDto
         {
             CustomerId = request.CustomerId,
-            UserId = currentUserId,
+            UserId = userId,
             WarehouseId = request.WarehouseId,
              RecipientName = !string.IsNullOrWhiteSpace(request.RecipientName) 
                 ? request.RecipientName 
@@ -75,6 +76,8 @@ public class OrdersController : ControllerBase
         var paymentUrl = isVnPayPayment
             ? await _vnPayService.CreatePaymentUrlAsync(
                 result.OrderId,
+                userId,
+                canManageAll,
                 HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
                 cancellationToken)
             : null;
@@ -112,7 +115,15 @@ public class OrdersController : ControllerBase
     [HttpGet("{orderId:int}")]
     public async Task<IActionResult> GetOrderDetail(int orderId, CancellationToken cancellationToken)
     {
-        var result = await _orderService.GetOrderByIdAsync(orderId, cancellationToken);
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+
+        var result = await _orderService.GetOrderByIdAsync(orderId, userId, canManageAll, cancellationToken);
         var response = new GetOrderDetailResponse
         {
             OrderId = result.OrderId,
@@ -232,7 +243,13 @@ public class OrdersController : ControllerBase
     [HttpPatch("{orderId:int}/cancel")]
     public async Task<IActionResult> CancelOrder(int orderId, CancellationToken cancellationToken)
     {
-        var result = await _orderService.CancelOrderResultAsync(orderId, cancellationToken);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+        var result = await _orderService.CancelOrderResultAsync(orderId, userId, canManageAll, cancellationToken);
         var response = new CancelOrderResponse
         {
             OrderId = result.OrderId,
@@ -265,7 +282,13 @@ public class OrdersController : ControllerBase
     [HttpPatch("{orderId:int}/status")]
     public async Task<IActionResult> UpdateOrderStatus(int orderId, [FromBody] UpdateOrderStatusRequest request, CancellationToken cancellationToken)
     {
-        var result = await _orderService.UpdateOrderStatusAsync(orderId, request.Status, cancellationToken);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+        var canManageAll = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Staff);
+        var result = await _orderService.UpdateOrderStatusAsync(orderId, request.Status, userId, canManageAll, cancellationToken);
         return Ok(ApiResponse<UpdateOrderStatusResult>.Ok(result, "Cập nhật trạng thái đơn hàng thành công"));
     }
 
