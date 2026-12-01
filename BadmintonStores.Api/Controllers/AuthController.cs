@@ -6,6 +6,7 @@ using BadmintonStores.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BadmintonStores.Api.Controllers;
 
@@ -15,10 +16,12 @@ namespace BadmintonStores.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IWebHostEnvironment _environment;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, IWebHostEnvironment environment)
     {
         _authService = authService;
+        _environment = environment;
     }
 
     [AllowAnonymous]
@@ -182,7 +185,7 @@ public class AuthController : ControllerBase
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = false,
+            Secure = !_environment.IsDevelopment(),
                 SameSite = SameSiteMode.Lax,
                 Expires = expiresAt.ToUniversalTime()
             }
@@ -197,7 +200,7 @@ public class AuthController : ControllerBase
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = false,
+                Secure = !_environment.IsDevelopment(),
                 SameSite = SameSiteMode.Lax,
             }
         );

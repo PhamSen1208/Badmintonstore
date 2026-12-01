@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OrderTable } from "../orders/components/OrderTable";
 import { OrderForm } from "../orders/components/OrderForm";
-import { getOrders, getOrderById, createOrder, cancelOrder, updateOrderNote, updateOrderStatus, updatePaymentStatus } from "../orders/services/admin-orders.service";
+import { getOrders, getOrderById, createOrder, cancelOrder, updateOrderNote, updateOrderStatus, updatePaymentStatus, refundVnPayOrder } from "../orders/services/admin-orders.service";
 import type { OrderListItem, GetOrderDetailResponse, CreateOrderRequest } from "../orders/types/admin-orders.types";
 
 import { currencyFormatter } from "@/lib/formatters";
@@ -31,6 +31,7 @@ export function AdminOrdersPage() {
     const [selectedOrderDetail, setSelectedOrderDetail] = useState<GetOrderDetailResponse | null>(null);
     const [editingNote, setEditingNote] = useState<string>("");
     const [isSavingNote, setIsSavingNote] = useState(false);
+    const [isRefunding, setIsRefunding] = useState(false);
 
     async function loadOrders() {
         try {
@@ -111,6 +112,47 @@ export function AdminOrdersPage() {
 
     function handleCancelFromTable(order: OrderListItem) {
         handleCancelOrder(order.orderId);
+    }
+
+    async function handleRefundVnPayOrder() {
+        if (!selectedOrderDetail) return;
+        if (!window.confirm("Gửi yêu cầu hoàn toàn bộ tiền qua VNPay? Nếu kết quả đang chờ hoặc không xác định, không gửi lại yêu cầu.")) return;
+
+        try {
+            setIsRefunding(true);
+            setErrorMessage(null);
+            const result = await refundVnPayOrder(selectedOrderDetail.orderId);
+            setSelectedOrderDetail({
+                ...selectedOrderDetail,
+                paymentStatus: result.paymentStatus,
+                payment: selectedOrderDetail.payment
+                    ? { ...selectedOrderDetail.payment, paymentStatus: result.paymentStatus }
+                    : null
+            });
+            await loadOrders();
+            if (result.outcome === "pending") {
+                setErrorMessage(result.message);
+            }
+        } catch (err: any) {
+            const refundResult = err?.response?.data?.data;
+            if (refundResult?.paymentStatus && selectedOrderDetail) {
+                setSelectedOrderDetail({
+                    ...selectedOrderDetail,
+                    paymentStatus: refundResult.paymentStatus,
+                    payment: selectedOrderDetail.payment
+                        ? { ...selectedOrderDetail.payment, paymentStatus: refundResult.paymentStatus }
+                        : null
+                });
+            }
+            await loadOrders();
+            setErrorMessage(
+                err?.response?.data?.message ||
+                err?.response?.data?.error?.message ||
+                "Không thể gửi yêu cầu hoàn tiền VNPay."
+            );
+        } finally {
+            setIsRefunding(false);
+        }
     }
 
     // Lọc client-side theo từ khóa (Mã đơn hoặc Tên khách hàng)
@@ -223,7 +265,7 @@ export function AdminOrdersPage() {
 
                     <div className="flex flex-wrap gap-2 items-center">
                         <span className="text-sm font-medium text-muted-foreground mr-2">Thanh toán:</span>
-                        {["all", "paid", "unpaid"].map((pst) => (
+                        {["all", "paid", "unpaid", "refundpending", "refundfailed", "refunded"].map((pst) => (
                             <Button
                                 key={pst}
                                 type="button"
@@ -232,7 +274,11 @@ export function AdminOrdersPage() {
                                 size="sm"
                                 onClick={() => { setPaymentStatusFilter(pst); setPageNumber(1); }}
                             >
-                                {pst === "all" ? "Tất cả" : pst === "paid" ? "Đã thanh toán" : "Chưa thanh toán"}
+                                {pst === "all" ? "Tất cả" :
+                                 pst === "paid" ? "Đã thanh toán" :
+                                 pst === "unpaid" ? "Chưa thanh toán" :
+                                 pst === "refundpending" ? "Chờ hoàn tiền" :
+                                 pst === "refundfailed" ? "Hoàn tiền lỗi" : "Đã hoàn tiền"}
                             </Button>
                         ))}
                     </div>
@@ -439,18 +485,31 @@ export function AdminOrdersPage() {
 
                         {/* Actions */}
                         <div className="flex justify-between items-center pt-4 border-t">
-                            {selectedOrderDetail.status.toLowerCase() !== "cancelled" ? (
-                                <Button
-                                    variant="destructive"
-                                    size="sm"
-                                    onClick={() => handleCancelOrder(selectedOrderDetail.orderId)}
-                                >
-                                    <XCircle className="h-4 w-4 mr-1" />
-                                    Hủy đơn hàng này
-                                </Button>
-                            ) : (
-                                <span className="text-xs text-red-600 font-medium">Đơn hàng này đã bị hủy</span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                                {selectedOrderDetail.status.toLowerCase() !== "cancelled" ? (
+                                    <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => handleCancelOrder(selectedOrderDetail.orderId)}
+                                    >
+                                        <XCircle className="h-4 w-4 mr-1" />
+                                        Hủy đơn hàng này
+                                    </Button>
+                                ) : (
+                                    <span className="text-xs text-red-600 font-medium">Đơn hàng này đã bị hủy</span>
+                                )}
+                                {selectedOrderDetail.status.toLowerCase() === "cancelled" &&
+                                    ["refundpending", "refundfailed"].includes(selectedOrderDetail.paymentStatus.toLowerCase()) &&
+                                    selectedOrderDetail.payment?.paymentMethod.toLowerCase() === "vnpay" && (
+                                        <Button
+                                            size="sm"
+                                            disabled={isRefunding}
+                                            onClick={handleRefundVnPayOrder}
+                                        >
+                                            {isRefunding ? "Đang gửi..." : "Xác nhận hoàn tiền VNPay"}
+                                        </Button>
+                                    )}
+                            </div>
 
                             <Button variant="outline" onClick={() => setSelectedOrderDetail(null)}>
                                 Đóng

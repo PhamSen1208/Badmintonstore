@@ -6,7 +6,7 @@ export type CreateOrderItemRequest = {
 }
 
 export type CreateOrderPaymentRequest = {
-    paymentMethod: "cash" | "cod" | "bank_transfer"; 
+    paymentMethod: "cash" | "cod" | "vnpay";
 };
 
 export type CreateClientOrderRequest = {
@@ -31,4 +31,10 @@ export type CreateClientOrderResponse = {
     subtotal: number;
     discountAmount: number;
     totalAmount: number;
+    payment?: {
+        paymentMethod: string;
+        paymentStatus: string;
+        amount: number;
+        paymentUrl?: string | null;
+    } | null;
 };

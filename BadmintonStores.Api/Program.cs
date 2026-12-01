@@ -4,8 +4,8 @@ using BadmintonStores.Infrastructure.Seed;
 using BadmintonStores.Api.Middlewares;
 using BadmintonStores.Application.Interfaces;
 using BadmintonStores.Infrastructure.Services;
-using System.Text;
 using BadmintonStores.Application.Common.Settings;
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -22,6 +22,11 @@ builder.Services.AddOpenApi();
 builder.Services.AddControllers();
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+builder.Services.Configure<VnPaySettings>(builder.Configuration.GetSection("VnPay"));
+builder.Services.AddHttpClient("VnPay", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>();
 
 // Kiểm tra cấu hình JWT
@@ -68,6 +73,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<IOrderService, OrderService>(); // Đăng ký OrderService với DI container
+builder.Services.AddScoped<IVnPayService, VnPayService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IProductVariantService, ProductVariantService>();
 builder.Services.AddScoped<IStockService, StockService>();

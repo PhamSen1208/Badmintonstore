@@ -6,6 +6,7 @@ using BadmintonStores.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace BadmintonStores.Api.Controllers;
 
@@ -24,8 +25,13 @@ public class CustomerAddressesController : ControllerBase
     [HttpGet("customer/{customerId:int}")]
     public async Task<IActionResult> GetCustomerAddresses(int customerId, CancellationToken cancellationToken)
     {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
         var addresses = await _dbContext.CustomerAddresses
-            .Where(ca => ca.CustomerId == customerId)
+            .Where(ca => ca.CustomerId == customerId && ca.Customer.UserId == userId)
             .OrderByDescending(ca => ca.IsDefault)
             .ThenByDescending(ca => ca.CreatedAt)
             .ToListAsync(cancellationToken);
@@ -36,7 +42,13 @@ public class CustomerAddressesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateAddress([FromBody] CreateCustomerAddressRequest request, CancellationToken cancellationToken)
     {
-        var customerExists = await _dbContext.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken);
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.Error("Không xác định được danh tính người dùng"));
+        }
+
+        var customerExists = await _dbContext.Customers.AnyAsync(c => c.Id == request.CustomerId && c.UserId == userId, cancellationToken);
         if (!customerExists)
         {
             throw new NotFoundException("CUSTOMER_NOT_FOUND", "Khách hàng không tồn tại");

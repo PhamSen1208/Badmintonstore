@@ -65,7 +65,7 @@ public class CustomerService : ICustomerService
         };
     }
 
-    public async Task<GetCustomerDetailResult> GetCustomerByIdAsync(int customerId, CancellationToken cancellationToken = default)
+    public async Task<GetCustomerDetailResult> GetCustomerByIdAsync(int customerId, int userId, bool canManageAll, CancellationToken cancellationToken = default)
     {
         if(customerId <= 0)
         {
@@ -75,7 +75,7 @@ public class CustomerService : ICustomerService
         var customer = await _dbContext.Customers
             .Include(c => c.User)
             .Include(c => c.Orders)
-            .FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Id == customerId && (canManageAll || c.UserId == userId), cancellationToken);
 
         if(customer == null)
         {
@@ -178,7 +178,7 @@ public class CustomerService : ICustomerService
         return customer.User.Status == UserStatus.Active;
     }
 
-    public async Task<UpdateCustomerResult> UpdateCustomerAsync(UpdateCustomerDto request, CancellationToken cancellationToken = default)
+    public async Task<UpdateCustomerResult> UpdateCustomerAsync(UpdateCustomerDto request, int userId, bool canManageAll, CancellationToken cancellationToken = default)
     {
         if(request.CustomerId <= 0)
         {
@@ -200,7 +200,7 @@ public class CustomerService : ICustomerService
         var customer = await _dbContext.Customers
             .Include(c => c.User)
             .Include(c => c.Orders)
-            .FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Id == request.CustomerId && (canManageAll || c.UserId == userId), cancellationToken);
 
         if(customer == null)
         {

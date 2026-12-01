@@ -1,9 +1,23 @@
-using BadmintonStores.Application.DTOs.Payment;
-using Microsoft.AspNetCore.Http;
+using BadmintonStores.Application.DTOs.Payments;
 
 namespace BadmintonStores.Application.Interfaces;
 
 public interface IVnPayService
 {
-    VnPaymentResponseDto PaymentExecute(IQueryCollection collections);
+    void ValidateConfiguration();
+
+    Task<string> CreatePaymentUrlAsync(
+        int orderId,
+        int requestingUserId,
+        bool canManageAll,
+        string clientIpAddress,
+        CancellationToken cancellationToken = default);
+
+    Task<VnPayCallbackResult> ProcessCallbackAsync(IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken = default);
+
+    Task<VnPayRefundResult> RefundOrderAsync(
+        int orderId,
+        int requestingUserId,
+        string clientIpAddress,
+        CancellationToken cancellationToken = default);
 }
