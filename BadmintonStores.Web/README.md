@@ -1,73 +1,62 @@
-# React + TypeScript + Vite
+# 🏸 BadmintonStores Web - Frontend Client & Admin Portal
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> Ứng dụng Single Page Application (SPA) xây dựng bằng **React 19**, **TypeScript**, **Vite** và **Tailwind CSS v4** phục vụ cả khách hàng mua sắm trực tuyến (Storefront) và bộ phận quản trị cửa hàng cầu lông (Admin Management).
 
-Currently, two official plugins are available:
+Tài liệu chi tiết toàn bộ kiến trúc hệ thống, backend API và database xem tại:  
+👉 **[Root README.md](../README.md)**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🛠️ Công nghệ sử dụng trong Frontend
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **React 19.2** + **TypeScript 6**
+- **Vite 8** + `@vitejs/plugin-react`
+- **Tailwind CSS v4** (`@tailwindcss/vite`)
+- **Radix UI Primitives** + **shadcn/ui**
+- **Form & Validation**: `react-hook-form` + `zod`
+- **Icons & Fonts**: `lucide-react`, `@hugeicons/react`, `@fontsource-variable/figtree`
+- **Thông báo**: `sonner`
+- **HTTP Client**: `axios` (với cấu hình `withCredentials: true` để trao đổi Refresh Token qua HttpOnly Cookie)
+- **Đăng nhập Google**: `@react-oauth/google`
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 📂 Cấu trúc mã nguồn Frontend
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```text
+src/
+├── app/
+│   ├── router.tsx             # Cấu hình định tuyến React Router v7
+│   ├── ProtectRoute.tsx       # Bảo vệ các route yêu cầu đăng nhập
+│   └── RoleRoute.tsx          # Bảo vệ các route Admin / Staff
+├── assets/                    # Hình ảnh, banner, logo
+├── components/
+│   ├── common/                # Các thành phần tái sử dụng chung
+│   └── ui/                    # UI primitives của shadcn/ui (Button, Dialog, Badge,...)
+├── features/
+│   ├── auth/                  # Đăng nhập, đăng ký, đổi mật khẩu, AuthContext
+│   ├── admin/                 # Phân hệ quản trị (Dashboard, Products, Variants, Stocks,...)
+│   └── client/                # Phân hệ mua sắm (Storefront, Cart, Checkout, Wishlist,...)
+├── lib/
+│   ├── api.ts                 # Axios client tập trung
+│   ├── formatters.ts          # Định dạng tiền tệ VNĐ và thời gian
+│   └── utils.ts               # Tiện ích cn, merge class
+└── types/
+    └── api.types.ts           # Kiểu dữ liệu ApiResponse chuẩn từ Backend
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 🚀 Hướng dẫn phát triển
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+# Cài đặt thư viện
+npm install
+
+# Khởi chạy máy chủ phát triển
+npm run dev
+# Mở trình duyệt tại: http://localhost:5173
+
+# Kiểm tra kiểu dữ liệu TypeScript
+npm run build
 ```
