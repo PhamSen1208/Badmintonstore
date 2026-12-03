@@ -573,7 +573,24 @@ public class OrderService : IOrderService
             throw new ValidationException("ORDER_ALREADY_CANCELLED", "Đơn hàng đã được hủy trước đó");
         }
 
-        //Nếu admin -> hủy đơn -> gọi lại logic tồn kho
+        if(newStatus == OrderStatus.Completed && 
+            order.PaymentStatus == PaymentStatus.Unpaid && 
+            order.Payments.Any(payment => payment.PaymentMethod == PaymentMethod.Cash))
+        {
+            throw new ValidationException(
+                "CASH_PAYMENT_CONFIRMATION_REQUIRED",
+                "Cần xác nhận đã thu tiền mặt trước khi hoàn tất đơn hàng.");
+        }
+
+        if (newStatus == OrderStatus.Completed &&
+            order.PaymentStatus == PaymentStatus.Unpaid &&
+            order.Payments.Any(payment => payment.PaymentMethod == PaymentMethod.VnPay))
+        {
+            throw new ValidationException(
+                "VNPAY_PAYMENT_REQUIRED",
+                "Không thể hoàn tất đơn hàng VNPay khi chưa xác nhận thanh toán");
+        }
+
         if(newStatus == OrderStatus.Cancelled)
         {
             var cancelResult = await CancelOrderResultAsync(orderId, requestingUserId, canManageAll, cancellationToken);
@@ -587,30 +604,6 @@ public class OrderService : IOrderService
         }
         //Cập nhật lại trạng thái đơn hàng
         order.Status = newStatus;
-
-        if (newStatus == OrderStatus.Completed &&
-            order.PaymentStatus == PaymentStatus.Unpaid &&
-            order.Payments.Any(payment => payment.PaymentMethod == PaymentMethod.VnPay))
-        {
-            throw new ValidationException(
-                "VNPAY_PAYMENT_REQUIRED",
-                "Không thể hoàn tất đơn hàng VNPay khi chưa xác nhận thanh toán");
-        }
-
-        if (newStatus == OrderStatus.Completed && order.PaymentStatus == PaymentStatus.Unpaid)
-        {
-            var cashPayment = order.Payments.FirstOrDefault(
-                payment => payment.PaymentMethod == PaymentMethod.Cash);
-            if (cashPayment is not null)
-            {
-                var paidAt = DateTime.UtcNow;
-                order.PaymentStatus = PaymentStatus.Paid;
-                cashPayment.PaymentStatus = PaymentStatus.Paid;
-                cashPayment.PaidAt = paidAt;
-                cashPayment.UpdatedAt = paidAt;
-            }
-        }
-
         order.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -622,41 +615,6 @@ public class OrderService : IOrderService
         };
     }
 
-    public async Task<UpdatePaymentStatusResult> UpdatePaymentStatusAsync(int orderId, string paymentStatus, CancellationToken cancellationToken = default)
-    {
-        if(orderId <= 0)
-        {
-            throw new ValidationException("INVALID_ORDER_ID", "OrderId không hợp lệ");
-        }
-
-        var newPaymentStatus = ParsePaymentStatus(paymentStatus);
-        if (newPaymentStatus is PaymentStatus.Refunded or PaymentStatus.RefundPending or PaymentStatus.RefundFailed)
-        {
-            throw new ValidationException(
-                "REFUND_STATUS_REQUIRES_VNPAY",
-                "Trạng thái hoàn tiền chỉ được cập nhật sau khi xác nhận kết quả qua quy trình hoàn tiền");
-        }
-
-        var order = await _dbContext.Orders
-            .Include(o => o.OrderDetails)
-            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-
-        if(order == null)
-        {
-            throw new NotFoundException("ORDER_NOT_FOUND", $"Không tìm thấy đơn hàng với Id = {orderId}");
-        }
-
-        order.PaymentStatus = newPaymentStatus;
-        order.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return new UpdatePaymentStatusResult
-        {
-            OrderId = order.Id,
-            OrderCode = order.OrderCode,
-            PaymentStatus = order.PaymentStatus.ToString().ToLowerInvariant()
-        };
-    }
     public async Task<UpdateOrderNoteResult> UpdateOrderNoteAsync(UpdateOrderNoteDto request, CancellationToken cancellationToken = default)
     {
         if(request.OrderId <= 0)
@@ -701,6 +659,53 @@ public class OrderService : IOrderService
             PageSize = pageSize
         };
         return await GetOrdersAsync(query, cancellationToken);
+    }
+
+    public async Task<UpdatePaymentStatusResult> ConfirmCashPaymentAsync (int orderId, CancellationToken cancellationToken = default)
+    {
+        if(orderId <= 0)
+        {
+            throw new ValidationException("INVALID_ORDER_ID", "OrderId không hợp lệ");
+        }
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var order = await _dbContext.Orders
+            .Include(p => p.Payments)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        if(order == null)
+        {
+            throw new NotFoundException("ORDER_NOT_FOUND", $"Không tìm thấy đơn hàng với Id = {orderId}");
+        }
+        if(order.Status == OrderStatus.Cancelled)
+        {
+            throw new ValidationException("ORDER_CANCELLED", "Không thể xác nhận thanh toán khi đơn hàng đã bị hủy");
+        }
+        if(order.PaymentStatus != PaymentStatus.Unpaid)
+        {
+            throw new ValidationException("ORDER_NOT_UNPAID", "Đơn hàng không ở trạng thái chưa thanh toán");
+        }
+
+        var cashPayment = order.Payments.FirstOrDefault(p => p.PaymentMethod == PaymentMethod.Cash && p.PaymentStatus == PaymentStatus.Unpaid);
+        if(cashPayment == null)
+        {
+            throw new ValidationException("CASH_PAYMENT_NOT_FOUND", "Không tìm thấy giao dịch thanh toán tiền mặt chưa được xác nhận");
+        }
+
+        var now = DateTime.UtcNow;
+        cashPayment.PaymentStatus = PaymentStatus.Paid;
+        cashPayment.PaidAt = now;
+        cashPayment.UpdatedAt = now;
+
+        order.PaymentStatus = PaymentStatus.Paid;
+        order.UpdatedAt = now;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new UpdatePaymentStatusResult
+        {
+            OrderId = order.Id,
+            OrderCode = order.OrderCode,
+            PaymentStatus = PaymentStatus.Paid.ToString().ToLowerInvariant()
+        };
     }
 
     private static void ValidateRequest(CreateOrderDto request)

@@ -293,12 +293,20 @@ public class OrdersController : ControllerBase
     }
 
     [Authorize(Roles = RoleNames.AdminOrStaff)]
-    [HttpPatch("{orderId:int}/payment-status")]
-    public async Task<IActionResult> UpdatePaymentStatus(int orderId, [FromBody] UpdatePaymentStatusRequest request, CancellationToken cancellationToken)
+    [HttpPost("{orderId:int}/confirm-cash-payment")]
+    public async Task<IActionResult> ConfirmCashPayment(
+        int orderId,
+        CancellationToken cancellationToken)
     {
-        var result = await _orderService.UpdatePaymentStatusAsync(orderId, request.PaymentStatus, cancellationToken);
-        return Ok(ApiResponse<UpdatePaymentStatusResult>.Ok(result, "Cập nhật trạng thái thanh toán đơn hàng thành công"));
+        var result = await _orderService.ConfirmCashPaymentAsync(
+            orderId,
+            cancellationToken);
+
+        return Ok(ApiResponse<UpdatePaymentStatusResult>.Ok(
+            result,
+            "Đã xác nhận thu tiền mặt"));
     }
+    
 }
 
 

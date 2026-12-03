@@ -131,4 +131,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+//dotnet user-secrets list --project .\BadmintonStores.Api
 

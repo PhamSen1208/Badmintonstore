@@ -70,11 +70,10 @@ export async function updateOrderStatus(orderId: number, status: string) {
     return response.data.data;
 }
 
-// 7. Cập nhật trạng thái thanh toán
-export async function updatePaymentStatus(orderId: number, paymentStatus: string) {
-    const response = await api.patch<ApiResponse<{ orderId: number; orderCode: string; paymentStatus: string }>>(
-        `/api/orders/${orderId}/payment-status`,
-        { paymentStatus }
+// 7. Xác nhận thu tiền mặt
+export async function confirmCashPayment(orderId: number) {
+    const response = await api.post<ApiResponse<{ orderId: number; orderCode: string; paymentStatus: string }>>(
+        `/api/orders/${orderId}/confirm-cash-payment`
     );
     return response.data.data;
 }

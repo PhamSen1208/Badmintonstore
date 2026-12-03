@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OrderTable } from "../orders/components/OrderTable";
 import { OrderForm } from "../orders/components/OrderForm";
-import { getOrders, getOrderById, createOrder, cancelOrder, updateOrderNote, updateOrderStatus, updatePaymentStatus, refundVnPayOrder } from "../orders/services/admin-orders.service";
+import { getOrders, getOrderById, createOrder, cancelOrder, updateOrderNote, updateOrderStatus, confirmCashPayment, refundVnPayOrder } from "../orders/services/admin-orders.service";
 import type { OrderListItem, GetOrderDetailResponse, CreateOrderRequest } from "../orders/types/admin-orders.types";
 
 import { currencyFormatter } from "@/lib/formatters";
@@ -32,6 +32,7 @@ export function AdminOrdersPage() {
     const [editingNote, setEditingNote] = useState<string>("");
     const [isSavingNote, setIsSavingNote] = useState(false);
     const [isRefunding, setIsRefunding] = useState(false);
+    const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
 
     async function loadOrders() {
         try {
@@ -184,18 +185,27 @@ export function AdminOrdersPage() {
         }
     }
 
-     async function handleUpdatePayment(newPaymentStatus: string) {
+    async function handleConfirmCashPayment() {
         if (!selectedOrderDetail) return;
+
+        if (!window.confirm("Xác nhận đơn hàng đã thu đủ tiền mặt?")) return;
+
         try {
+            setIsConfirmingPayment(true);
             setErrorMessage(null);
-            const result = await updatePaymentStatus(selectedOrderDetail.orderId, newPaymentStatus);
+            const result = await confirmCashPayment(selectedOrderDetail.orderId);
             setSelectedOrderDetail({
                 ...selectedOrderDetail,
-                paymentStatus: result.paymentStatus
+                paymentStatus: result.paymentStatus,
+                payment: selectedOrderDetail.payment
+                    ? { ...selectedOrderDetail.payment, paymentStatus: result.paymentStatus }
+                    : null
             });
             await loadOrders();
         } catch (err: any) {
-            setErrorMessage(err?.response?.data?.message || "Không thể cập nhật trạng thái thanh toán.");
+            setErrorMessage(err?.response?.data?.message || "Không thể xác nhận thu tiền mặt.");
+        } finally {
+            setIsConfirmingPayment(false);
         }
     }
 
@@ -350,16 +360,28 @@ export function AdminOrdersPage() {
 
                                     <div className="flex items-center gap-1.5">
                                         <span className="text-xs font-semibold text-slate-500">Thanh toán:</span>
-                                        <select
-                                            value={selectedOrderDetail.paymentStatus.toLowerCase()}
-                                            onChange={(e) => handleUpdatePayment(e.target.value)}
-                                            disabled={selectedOrderDetail.status.toLowerCase() === "cancelled"}
-                                            className="text-xs font-medium border border-slate-200 rounded-lg px-2.5 py-1 bg-white text-slate-700 focus:outline-none focus:border-emerald-500 disabled:bg-slate-100 cursor-pointer"
-                                        >
-                                            <option value="unpaid">Chưa thanh toán</option>
-                                            <option value="paid">Đã thanh toán</option>
-                                            <option value="refunded">Đã hoàn tiền</option>
-                                        </select>
+                                        {selectedOrderDetail.payment?.paymentMethod?.toLowerCase() === "cash" &&
+                                            selectedOrderDetail.paymentStatus.toLowerCase() === "unpaid" ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={handleConfirmCashPayment}
+                                                disabled={isConfirmingPayment || selectedOrderDetail.status.toLowerCase() === "cancelled"}
+                                                className="h-8 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                                            >
+                                                <CheckCircle2 className="h-4 w-4" />
+                                                {isConfirmingPayment ? "Đang xác nhận..." : "Xác nhận đã thu tiền mặt"}
+                                            </Button>
+                                        ) : (
+                                            <span className="text-xs font-medium text-slate-700">
+                                                {selectedOrderDetail.paymentStatus.toLowerCase() === "paid"
+                                                    ? "Đã thanh toán"
+                                                    : selectedOrderDetail.paymentStatus.toLowerCase() === "unpaid"
+                                                        ? "Chưa thanh toán"
+                                                        : selectedOrderDetail.paymentStatus}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             </div>
